@@ -13,7 +13,7 @@ TYPES = {0: "shape", 1: "joint", 2: "graph", 3: "camera", 4: "light", 5: "dummy"
          8: "pointcloud", 9: "force", 10: "mill", 11: "path", 12: "vision", 13: "fsensor", 14: "script"}
 
 if __name__ == "__main__":
-    r = SimRobotBase()
+    r = SimRobotBase(sys.argv[1] if len(sys.argv) > 1 else None)
     r.start()
     s = r.sim
     for alias, t, p in r.describe_scene():

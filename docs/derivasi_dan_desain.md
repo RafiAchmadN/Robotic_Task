@@ -1,8 +1,7 @@
 # Derivasi dan Desain — PjBL Robot Industri (Soal 1–3)
 
 Dokumen ini adalah bahan bab *Desain Algoritma* laporan (20 %) sekaligus bahan wawancara *Pemahaman Teori* (15 %: menurunkan ulang rumus).
-Angka hasil simulasi CoppeliaSim **belum ada** — tabel hasil diisi setelah menjalankan skrip di scene kelas. Satu-satunya angka di dokumen ini
-adalah hasil simulator 2D offline buatan sendiri (ditandai jelas).
+Angka hasil simulasi CoppeliaSim ada di `docs/hasil_simulasi.md`. Angka offline di §3.5 berasal dari simulator 2D buatan sendiri (ditandai jelas).
 
 ---
 
@@ -108,14 +107,16 @@ stateDiagram-v2
   TRANSIT --> WAIT_ZONE : MoveJ ke atas zona letak
   WAIT_ZONE --> PLACE_DESCEND : sensor zona kosong
   WAIT_ZONE --> FAULT : timeout
-  PLACE_DESCEND --> RELEASE : MoveL turun
+  PLACE_DESCEND --> RELEASE : sabuk berhenti, MoveL turun
   RELEASE --> RETRACT : suction off, ukur galat letak
-  RETRACT --> CHECK : MoveL naik, catat siklus
+  RETRACT --> CHECK : MoveL naik, sabuk jalan, catat siklus
   CHECK --> SELECT : masih ada balok
   CHECK --> RETURN_HOME
   RETURN_HOME --> DONE
   FAULT --> [*]
 ```
+
+Setiap MoveJ/MoveL diakhiri penahanan target (`Robot.hold`) sampai sendi dinamis menyusul. Batas kecepatan sendi dibaca dari scene.
 
 Kegagalan IK/jangkauan (`MotionError`) pada state mana pun → siklus dicatat gagal, robot kembali ke HOME, ronde berhenti (FAULT).
 
@@ -125,7 +126,7 @@ Kegagalan IK/jangkauan (`MotionError`) pada state mana pun → siklus dicatat ga
 |---|---|
 | Keberhasilan | balok tersuction, dilepas, galat letak xy ≤ `PLACE_TOL` (5 mm), tidak ada grasp-gagal fatal |
 | Galat FK | lihat 1.4 |
-| Galat letak | jarak xy balok ke titik letak, **satu langkah simulasi setelah suction off** (sabuk memindahkan balok ≈ v·dt, laporkan v) |
+| Galat letak | jarak xy balok ke titik letak, 4 langkah setelah suction off, **dengan sabuk berhenti** selama peletakan |
 | Waktu siklus | waktu simulasi dari SELECT sampai RETRACT selesai |
 | Kehalusan | `max_joint_vel`, `max_joint_acc`, `rms_jerk` dari trace sendi aktual, + `track_err_rad`, `min_tip_z` (indikasi hentakan/tabrakan meja) |
 
@@ -232,7 +233,7 @@ stateDiagram-v2
   TRACK_LIFT --> TRANSIT
   TRANSIT --> RELEASE : MoveJ + MoveL ke wadah warna
   RELEASE --> RESUME : suction off, cek balok di wadah benar
-  RESUME --> WAIT_BLOCK : sabuk jalan lagi
+  RESUME --> WAIT_BLOCK : lengan ke pose tunggu, lalu sabuk jalan lagi
 ```
 
 ### 4.3 Pengambilan tanpa menghentikan sabuk (langkah 5)
@@ -278,8 +279,8 @@ Kecepatan terbaik (langkah 7): `--sweep` memilih throughput tertinggi dengan sya
 
 ## 6. Daftar yang masih manual (tidak bisa dikerjakan kode)
 
-- Jalankan di scene kelas, isi `config.py` tiap soal (path objek dari `tools/dump_scene.py`).
-- Tabel hasil, analisis kegagalan (lihat kolom `reason` di log), perbandingan Simulink vs CoppeliaSim.
+- Bila dosen membagikan scene resmi: sesuaikan `config.py` (daftar objek dari `tools/dump_scene.py`) dan kalibrasi ulang.
+- Menjalankan skrip MATLAB dan membandingkan Simulink vs CoppeliaSim; analisis kegagalan.
 - Logbook (Git, satu repo per kelompok): lihat `docs/logbook_template.md`.
 - Video demo ≤ 3 menit, PPT, laporan kelompok, laporan analisis korelasi mata kuliah (individu).
 - Persiapan wawancara individu: turunkan ulang 1.2 (IK), 3.1 (kinematika diferensial), 3.3–3.4 (APF/Bug2), 4.3 (prediksi) tanpa melihat catatan.

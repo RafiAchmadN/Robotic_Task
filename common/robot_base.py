@@ -5,13 +5,15 @@ Controller, state machine, dan perencana trajektori hanya memakai metode kelas t
 """
 from __future__ import annotations
 
+import os
 import sys
 
 import numpy as np
 
 
 class SimRobotBase:
-    def __init__(self, host: str = "localhost", port: int = 23000):
+    def __init__(self, scene: str | None = None, host: str = "localhost", port: int | None = None):
+        port = port or int(os.environ.get("COPPELIA_PORT", 23000))
         try:
             from coppeliasim_zmqremoteapi_client import RemoteAPIClient
         except ImportError:  # pragma: no cover
@@ -21,8 +23,19 @@ class SimRobotBase:
             self.sim = self.client.require("sim")
         except Exception as e:  # pragma: no cover
             sys.exit(f"Tidak bisa terhubung ke CoppeliaSim (buka scene dan tekan Play dulu?): {e}")
+        if scene:
+            self.load_scene(scene)
         self.client.setStepping(True)
         self._running = False
+
+    def load_scene(self, path: str):
+        """Hentikan simulasi bila berjalan lalu muat scene (selalu dari berkas, agar tiap percobaan berawal sama)."""
+        s = self.sim
+        if s.getSimulationState() != s.simulation_stopped:
+            self.stop()
+        if not os.path.exists(path):
+            sys.exit(f"Scene tidak ditemukan: {path}")
+        s.loadScene(os.path.abspath(path))
 
     # ---------------------------------------------------------- siklus simulasi
     def start(self):

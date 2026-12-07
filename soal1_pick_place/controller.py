@@ -58,6 +58,7 @@ class PickPlaceController(ArmMotion):
             state = nxt
         if state is S.FAULT:
             r.suction_off()
+            r.set_conveyor(self.cfg.BELT_SPEED)
             try:
                 self.movej(r.q_home)
             except MotionError:
@@ -87,7 +88,6 @@ class PickPlaceController(ArmMotion):
         pk = self.r.block_pos_base(c["block"])
         c["pick"] = np.array([pk[0], pk[1], pk[2] + self.r.block_height(c["block"]) / 2])  # sisi atas balok
         self.move_above(c["pick"], self.p["approach_h"])
-        c["fk_err"].append(self.r.fk_error())
         return S.DESCEND
 
     def _descend(self, c):
@@ -129,18 +129,21 @@ class PickPlaceController(ArmMotion):
         return S.PLACE_DESCEND
 
     def _place_descend(self, c):
+        self.r.set_conveyor(0.0)          # sabuk berhenti selama peletakan agar posisi letak presisi
         self.movel(c["place"])
         c["fk_err"].append(self.r.fk_error())
         return S.RELEASE
 
     def _release(self, c):
         self.r.suction_off()
-        self.r.step()
+        for _ in range(4):                # tunggu balok diam di sabuk
+            self.r.step()
         c["place_err"] = self.r.place_error(c["block"])
         return S.RETRACT
 
     def _retract(self, c):
         self.movel(c["place"] + [0, 0, self.p["approach_h"]])
+        self.r.set_conveyor(self.cfg.BELT_SPEED)
         ok = c["place_err"] <= self.cfg.PLACE_TOL
         self._finish_cycle(c, ok=ok, reason="" if ok else "galat_letak_>5mm")
         c["queue"].pop(0)

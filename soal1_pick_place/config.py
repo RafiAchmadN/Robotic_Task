@@ -9,22 +9,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GEOMETRY_FILE = os.path.join(HERE, "geometry.json")
 
 # ---- nama objek (isi sesuai scene; None = cari otomatis seperlunya)
-BASE = "/Dobot"                   # model Dobot; frame referensi semua pengukuran
-JOINT_PATHS = None                # contoh: ["/Dobot/motor1", "/Dobot/motor2", ...]; None = ambil dari pohon model
+SCENE = os.path.join(os.path.dirname(HERE), "scenes", "soal1_pick_place.ttt")   # None = scene yang sedang terbuka
+BASE = "/Dobot"
+FRAME = "/dobotFrame"             # frame pengukuran (sejajar dunia, di sumbu yaw)
+JOINT_PATHS = ["/Dobot/motor1", "/Dobot/motor2", "/Dobot/motor3", "/Dobot/motor4"]
 JOINT_INDEX = [0, 1, 2, 3]        # indeks sendi (urutan pohon) bila JOINT_PATHS None
-TIP = None                        # dummy ujung suction; None = cari alias 'tip'/'suction'/'tool'
+TIP = "/Dobot/tip"                # dummy ujung suction
 SUCTION_SIGNAL = None             # nama signal suction bila scene memakainya; None = suction kinematik (parent)
-BLOCKS = None                     # None = semua shape ber-alias 'Cuboid*'
+BLOCKS = ["/block1", "/block2", "/block3"]
 CONVEYOR = "/Conveyor"
-CONVEYOR_SIGNAL = None
-PLACE_SENSOR = "/ProximitySensor"  # proximity sensor zona letak
-PLACE_TARGET = None               # dummy di permukaan konveyor (titik letak). None = xy sensor, z = permukaan sabuk
+CONVEYOR_SIGNAL = "beltVel"
+PLACE_SENSOR = "/placeSensor"      # proximity sensor zona letak
+PLACE_TARGET = "/placeTarget"      # dummy di permukaan konveyor (titik letak)
 BELT_SPEED = 0.05                 # m/s, kecepatan sabuk saat siklus (parameter proses, bukan dimensi)
 
 # ---- batas kendali (pilihan perancang, bukan dimensi robot)
 KINEMATIC = False                 # False = sendi dinamis dengan PID di scene (agar bisa dibandingkan dengan Simulink)
-V_MAX = 2.0                       # rad/s tiap sendi
-A_MAX = 8.0                       # rad/s^2
+V_MAX = 2.0                       # rad/s; dibatasi lagi oleh batas sendi di scene
+A_MAX = 2.0                       # rad/s^2; idem
 CART_V = 0.25                     # m/s untuk MoveL
 CART_A = 1.0                      # m/s^2
 Q_HOME = None                     # None = pose awal scene dipakai sebagai HOME

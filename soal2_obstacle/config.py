@@ -1,10 +1,14 @@
 """Konfigurasi Soal 2 (Pioneer P3DX). Cocokkan nama objek dengan hasil tools/dump_scene.py."""
+import os
+
 from .navigation import NavParams
+
+SCENE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scenes", "soal2_obstacle.ttt")
 
 ROBOT = "/PioneerP3DX"
 LEFT_MOTOR = "/PioneerP3DX/leftMotor"
 RIGHT_MOTOR = "/PioneerP3DX/rightMotor"
-SONAR_FMT = "/PioneerP3DX/ultrasonicSensor[{}]"
+SONAR_FMT = "/PioneerP3DX/visible/ultrasonicSensor[{}]"
 N_SONAR = 16
 SONAR_MAX = 1.0           # m, jangkauan sonar pada scene (dipakai untuk memfilter pembacaan)
 PHI_MAX = 5.0             # rad/s, batas kecepatan roda untuk kendali

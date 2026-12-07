@@ -19,6 +19,7 @@ class ArmMotion:
         Tm = T.duration(q1 - q0, r.vmax * v, r.amax * v * v, self.p["profile"])
         t, Q = T.sample_joint(q0, q1, Tm, r.dt, self.p["profile"])
         r.execute(t, Q)
+        r.hold(Q[-1], tol=3e-3, max_s=1.5)  # pastikan sampai sebelum gerak berikutnya
 
     def movel(self, p1):
         r, v = self.r, self.p["v_scale"]
@@ -34,6 +35,7 @@ class ArmMotion:
             Q.append(q)
             q_prev = q
         r.execute(t, np.array(Q))
+        r.hold(Q[-1])  # MoveL dipakai untuk gerak presisi (ambil/letak)
 
     def move_above(self, p, h):
         q = self.r.ik(np.asarray(p) + [0, 0, h], self.r.get_q())

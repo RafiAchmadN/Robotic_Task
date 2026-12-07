@@ -77,10 +77,8 @@ if __name__ == "__main__":
             print("geometri:", r.geom, "\nA =\n", r.jmap.A, "\no =", r.jmap.o)
         if a.fk_test:
             rng, errs = np.random.default_rng(1), []
-            mid, half = (r.lo + r.hi) / 2, (r.hi - r.lo) / 2 * 0.7
             for _ in range(a.fk_test):
-                q = mid + rng.uniform(-1, 1, 4) * half
-                q[3] = r.q_home[3]
+                q = r.safe_random_q(rng)
                 if r.settle(q):
                     errs.append(r.fk_error())
             print(f"galat FK vs simulator: maks {1000 * max(errs):.3f} mm, rata-rata {1000 * np.mean(errs):.3f} mm "

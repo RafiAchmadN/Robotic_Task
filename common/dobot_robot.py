@@ -17,7 +17,7 @@ from .robot_base import SimRobotBase
 
 class DobotRobot(SimRobotBase):
     def __init__(self, cfg):
-        super().__init__()
+        super().__init__(cfg.SCENE)
         self.cfg = cfg
         self.geom: K.Geometry | None = None
         self.jmap = K.JointMap()
@@ -29,21 +29,23 @@ class DobotRobot(SimRobotBase):
     # ------------------------------------------------------------ setup
     def setup(self):
         c, s = self.cfg, self.sim
-        self.base = self.obj(c.BASE)
+        model = self.obj(c.BASE)
+        self.base = self.obj(c.FRAME)            # frame pengukuran: sejajar dunia, di sumbu yaw
         if c.JOINT_PATHS:
             self.joints = [self.obj(p) for p in c.JOINT_PATHS]
         else:
-            allj = self.tree(self.base, s.object_joint_type)
+            allj = self.tree(model, s.object_joint_type)
             self.joints = [allj[i] for i in c.JOINT_INDEX]
-        self.tip = self.obj(c.TIP) if c.TIP else self.find(self.base, s.object_dummy_type, ["tip", "suction", "tool"])
+        self.tip = self.obj(c.TIP) if c.TIP else self.find(model, s.object_dummy_type, ["tip"])
         if self.tip is None:
             raise RuntimeError("TIP tidak ditemukan; isi config.TIP (lihat tools/dump_scene.py)")
         lims = [self.joint_interval(j) for j in self.joints]
         self.lo = np.array([l[0] for l in lims])
         self.hi = np.array([l[1] for l in lims])
         self.q_home = self.get_q() if c.Q_HOME is None else np.array(c.Q_HOME, float)
-        self.vmax = np.full(4, c.V_MAX)
-        self.amax = np.full(4, c.A_MAX)
+        # batas gerak dibaca dari scene; config hanya boleh memperketat
+        self.vmax = np.array([min(c.V_MAX, s.getObjectFloatParam(j, s.jointfloatparam_maxvel)) for j in self.joints])
+        self.amax = np.array([min(c.A_MAX, s.getObjectFloatParam(j, s.jointfloatparam_maxaccel)) for j in self.joints])
         if os.path.exists(c.GEOMETRY_FILE):
             self.load_geometry(c.GEOMETRY_FILE)
 
@@ -76,6 +78,14 @@ class DobotRobot(SimRobotBase):
                 self.trace.append((self.time(), *Q[k], *qa))
             self.tip_position()  # memperbarui min_tip_z
         return err
+
+    def hold(self, q_target, tol=1e-3, max_s=0.6):
+        """Tahan target akhir sampai sendi dinamis menyusul (kompensasi keterlambatan servo sebelum menghisap)."""
+        for _ in range(int(max_s / self.dt)):
+            if np.max(np.abs(self.get_q() - q_target)) < tol:
+                break
+            self.command_q(q_target)
+            self.step()
 
     def settle(self, q_target, tol=1e-3, max_s=4.0):
         self.command_q(q_target)
@@ -114,7 +124,7 @@ class DobotRobot(SimRobotBase):
         for _ in range(n):
             q = mid + rng.uniform(-1, 1, 4) * half
             q[3] = self.q_home[3]
-            if self.settle(q):
+            if self.settle(q) and self.pos(self.tip)[2] > 0.01:   # buang pose yang menyentuh lantai
                 Q.append(self.get_q())
                 P.append(self.tip_position())
         self.geom, self.jmap, rms = K.fit_geometry(np.array(Q), np.array(P))
@@ -122,6 +132,15 @@ class DobotRobot(SimRobotBase):
             json.dump({"geometry": self.geom.to_dict(), "jmap": self.jmap.to_dict(), "rms_m": rms}, f, indent=2)
         self.settle(self.q_home)
         return rms
+
+    def safe_random_q(self, rng, z_min: float = 0.11):
+        """Pose acak yang ujungnya (menurut model) cukup tinggi agar tidak menabrak balok/konveyor/wadah."""
+        mid, half = (self.lo + self.hi) / 2, (self.hi - self.lo) / 2 * 0.7
+        while True:
+            q = mid + rng.uniform(-1, 1, 4) * half
+            q[3] = self.q_home[3]
+            if self.fk(q)[2] > z_min:
+                return q
 
     def teach_pendant_check(self, dq: float = 0.15):
         """Langkah 1 soal: gerakkan tiap sendi +dq dan laporkan arah gerak ujung (uji arah sendi)."""
@@ -144,13 +163,15 @@ class DobotRobot(SimRobotBase):
         if c.SUCTION_SIGNAL:
             s.setInt32Signal(c.SUCTION_SIGNAL, 1)
         tp = self.pos(self.tip)
-        cand = [(np.linalg.norm(self.pos(b) - tp), b) for b in self.blocks]
+        cand = [(np.linalg.norm(self.pos(b) + [0, 0, self.block_height(b) / 2] - tp), b)  # jarak ke sisi atas
+                for b in self.blocks]
         if not cand:
             return None
         d, b = min(cand)
         if d > max_dist:
             return None
         s.setObjectInt32Param(b, s.shapeintparam_static, 1)
+        s.setObjectInt32Param(b, s.shapeintparam_respondable, 0)
         s.setObjectParent(b, self.tip, True)
         self.held = b
         return b
@@ -163,6 +184,7 @@ class DobotRobot(SimRobotBase):
             b = self.held
             s.setObjectParent(b, -1, True)
             s.setObjectInt32Param(b, s.shapeintparam_static, 0)
+            s.setObjectInt32Param(b, s.shapeintparam_respondable, 1)
             s.resetDynamicObject(b)
             self.held = None
             return b
@@ -184,6 +206,7 @@ class DobotRobot(SimRobotBase):
         for b, pose in self._block_poses.items():
             s.setObjectParent(b, -1, True)
             s.setObjectInt32Param(b, s.shapeintparam_static, 0)
+            s.setObjectInt32Param(b, s.shapeintparam_respondable, 1)
             s.setObjectPose(b, pose, s.handle_world)
             s.resetDynamicObject(b)
         self.held = None

@@ -14,7 +14,7 @@ from .navigation import sonar_points_robot, unicycle_to_wheels
 
 class P3DXRobot(SimRobotBase):
     def __init__(self, cfg):
-        super().__init__()
+        super().__init__(cfg.SCENE)
         self.cfg = cfg
         self.created: list[int] = []
         self.obstacles: list[int] = []
@@ -26,7 +26,7 @@ class P3DXRobot(SimRobotBase):
         self.sonars = [self.obj(c.SONAR_FMT.format(i)) for i in range(c.N_SONAR)]
         # transformasi sensor -> robot (3x4), dibaca sekali
         self.T = [np.array(s.getObjectMatrix(h, self.robot)).reshape(3, 4) for h in self.sonars]
-        self.sonar_pose = [(t[:2, 3].round(3).tolist(), float(np.degrees(np.arctan2(t[1, 0], t[0, 0])).round(1)))
+        self.sonar_pose = [(t[:2, 3].round(3).tolist(), float(np.degrees(np.arctan2(t[1, 2], t[0, 2])).round(1)))
                            for t in self.T]   # (posisi xy, arah) untuk laporan langkah 1
         # geometri roda
         self.L = float(np.linalg.norm(self.pos(self.left)[:2] - self.pos(self.right)[:2]))
@@ -91,10 +91,12 @@ class P3DXRobot(SimRobotBase):
         # dinding / kotak
         for cx, cy, sx, sy, yaw in spec["boxes"]:
             h = s.createPrimitiveShape(s.primitiveshape_cuboid, [sx, sy, c.OBSTACLE_HEIGHT], 0)
-            s.setObjectPosition(h, [cx, cy, self.z0 + c.OBSTACLE_HEIGHT / 2], s.handle_world)
+            s.setObjectPosition(h, [cx, cy, c.OBSTACLE_HEIGHT / 2], s.handle_world)
             s.setObjectOrientation(h, [0, 0, np.deg2rad(yaw)], s.handle_world)
             s.setObjectInt32Param(h, s.shapeintparam_static, 1)
             s.setObjectInt32Param(h, s.shapeintparam_respondable, 1)
+            s.setObjectSpecialProperty(h, s.objectspecialproperty_renderable | s.objectspecialproperty_detectable
+                                       | s.objectspecialproperty_collidable | s.objectspecialproperty_measurable)
             s.setShapeColor(h, None, s.colorcomponent_ambient_diffuse, [0.6, 0.6, 0.65])
             self.created.append(h)
         for gx, gy in spec["goals"]:                       # penanda target (untuk video demo)

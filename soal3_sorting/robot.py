@@ -17,19 +17,17 @@ RGB = {"red": [1.0, 0.0, 0.0], "green": [0.0, 1.0, 0.0], "blue": [0.0, 0.0, 1.0]
 
 
 class SortingRobot(DobotRobot):
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.feed, self.blocks, self.status = None, [], {}   # dipakai step() bahkan sebelum setup()
+
     def setup(self):
         super().setup()
         c, s = self.cfg, self.sim
-        shapes = s.getObjectsInTree(s.handle_scene, s.object_shape_type, 0)
-        existing = [h for h in shapes if self.alias(h).lower().startswith("cuboid")]
-        self.template = self.obj(c.BLOCK_TEMPLATE) if c.BLOCK_TEMPLATE else (existing[0] if existing else None)
-        if self.template is None:
-            raise RuntimeError("Cetakan balok tidak ditemukan; isi config.BLOCK_TEMPLATE")
+        self.template = self.obj(c.BLOCK_TEMPLATE)
         self.spawn_pose = s.getObjectPose(self.template, s.handle_world)
-        if c.SPAWN_POS:
-            self.spawn_pose[:3] = list(c.SPAWN_POS)
-        for h in existing:                      # parkir balok bawaan scene; sesi memakai balok hasil spawn
-            self._park(h)
+        self.spawn_pose[:3] = s.getObjectPosition(self.obj(c.SPAWN_POINT), s.handle_world)
+        self.end_marker = self.obj(c.END_MARKER) if c.END_MARKER else None
         self.vision = self.obj(c.VISION_SENSOR)
         self.pick_sensor = self.obj(c.PICK_SENSOR)
         self.bowls = {k: self.obj(p) for k, p in c.BOWLS.items()}
@@ -105,6 +103,10 @@ class SortingRobot(DobotRobot):
         self.sim.removeObjects([h])
         self.truth.pop(h), self.t_spawn.pop(h), self.status.pop(h)
         d = self.belt_v[:2] / np.linalg.norm(self.belt_v[:2])
+        if self.end_marker is not None:
+            self.end_along = float(self.pos(self.end_marker, self.base)[:2] @ d)
+            self.set_conveyor(speed)
+            return self.belt_v
         # ujung sabuk = pusat konveyor + setengah panjang sepanjang arah gerak (dari bounding box konveyor)
         M = np.array(self.sim.getObjectMatrix(self.conveyor, self.base)).reshape(3, 4)
         ext = self.bbox(self.conveyor)
@@ -145,6 +147,13 @@ class SortingRobot(DobotRobot):
         self.blocks = []
         self.step(5)
 
+    def station_point(self) -> np.ndarray:
+        """Titik di atas balok pada stasiun ambil (frame basis): x dari konveyor, y dari sensor, z permukaan atas balok."""
+        x = self.pos(self.conveyor, self.base)[0]
+        y = self.pos(self.pick_sensor, self.base)[1]
+        z = self.pos(self.conveyor, self.base)[2] + self.bbox(self.conveyor)[2] / 2 + self.bbox(self.template)[2]
+        return np.array([x, y, z])
+
     # ------------------------------------------------------------ sensor
     def pick_triggered(self):
         """Handle balok yang sedang terdeteksi sensor proximity di stasiun ambil (atau None)."""
@@ -176,7 +185,7 @@ class SortingRobot(DobotRobot):
         rad = float(max(ext[0], ext[1]) / 2)
         d = np.linalg.norm(self.pos(b)[:2] - self.pos(h)[:2])
         dz = self.pos(b)[2] - self.pos(h)[2]
-        return bool(d < rad and -ext[2] < dz < ext[2])
+        return bool(d < rad and -ext[2] < dz < ext[2] / 2 + self.block_height(b))   # termasuk tumpukan paling atas
 
     def block_top_z(self, b: int) -> float:
         return float(self.block_pos_base(b)[2] + self.block_height(b) / 2)

@@ -3,7 +3,7 @@ title: "Laporan Akhir PjBL Semester 5 — Proyek 3: Robot Industri"
 subtitle: "Soal 1 Pick and Place · Soal 2 Obstacle Avoidance · Soal 3 Sorting Robot"
 ---
 
-> **DRAF.** Teks bertanda **[ISI]** menunggu angka dari CoppeliaSim/MATLAB. Tidak ada angka simulator yang diisi dari perkiraan. Satu-satunya angka yang sudah ada berasal dari simulator 2D offline dan diberi label jelas.
+> **DRAF.** Angka CoppeliaSim berasal dari scene buatan sendiri (`scenes/`), CoppeliaSim 4.9.0 headless; rinciannya di `docs/hasil_simulasi.md` dan `results/`. Teks bertanda **[ISI]** menunggu MATLAB, gambar, identitas, atau tulisan kelompok.
 
 **Kelompok:** [ISI nama dan NRP anggota] · **Dosen:** [ISI] · **Tanggal:** [ISI]
 
@@ -34,7 +34,7 @@ Profil quintic `s = 10τ³ − 15τ⁴ + 6τ⁵` dan trapesium (fraksi akseleras
 Model bidang lengan: `r = L₁ sin q₂ + L₂ cos q₃ + r_off`, `z = L₁ cos q₂ + L₂ sin q₃ + z_off`, `p = (r cos q₁, r sin q₁, z)`.
 IK: `q₁ = atan2(y,x)`; `cos δ = (r'² + z'² − L₁² − L₂²)/(2L₁L₂)`; `α₁ = atan2(z',r') − atan2(L₂ sin δ, L₁ + L₂ cos δ)`; `q₂ = π/2 − α₁`, `q₃ = α₁ + δ`.
 Parameter `L₁, L₂, r_off, z_off` dan pemetaan sendi diidentifikasi dari pengukuran posisi ujung di simulator.
-**[ISI]** Tabel hasil identifikasi: nilai parameter, RMS galat (mm), jumlah pose.
+Identifikasi dari 80 pose: RMS galat 0,14 mm; nilai parameter di `soal1_pick_place/geometry.json`. Galat FK pada pose acak: maks 0,50 mm, rata-rata 0,10 mm.
 
 ## 2.4 Kinematika diferensial, APF, dan Bug2 (Soal 2)
 `φR = (2v + ωL)/(2R)`, `φL = (2v − ωL)/(2R)`; go-to-goal `v = K₁ρ max(0,cos α)`, `ω = K₂α`.
@@ -49,76 +49,72 @@ Rata-rata RGB piksel berwarna → HSV → jendela hue atau nearest-centroid. Pre
 # 3. Soal 1 — Pick and Place
 
 ## 3.1 Pelajari scene
-**[ISI]** Hasil `--teach` (arah tiap sendi), batas sendi, geometri hasil `--calibrate`.
+Batas sendi dibaca dari scene: sendi 1 ±90°, sendi 2 0–85°, sendi 3 −10°–75°, sendi 4 ±90°; kecepatan maks 0,38 rad/s (sendi 1–3). **[ISI]** Hasil `--teach` (arah tiap sendi).
 
 ## 3.2 Hasil simulasi
-**[ISI]** Hasil `python -m analysis.kpi soal1 "logs/soal1_*.csv"` (≥ 30 siklus):
 
-| Kriteria | Target | Hasil | Memenuhi? |
-|---|---|---|---|
-| Keberhasilan pindah balok | ≥ 95 % | [ISI] | |
-| Galat FK vs simulator | ≤ 1 mm | [ISI] | |
-| Galat posisi balok di konveyor | ≤ 5 mm | [ISI] | |
-| Waktu siklus per balok | turun setelah optimasi | [ISI] | |
-| Kehalusan gerak | tanpa hentakan/tabrakan | [ISI] (grafik sendi) | |
+| Kriteria | Target | Dasar (n=30) | Optimasi (n=30) | Memenuhi? |
+|---|---|---|---|---|
+| Keberhasilan pindah balok | ≥ 95 % | 100 % | 100 % | ya |
+| Galat FK di titik kerja | ≤ 1 mm | 0,21 mm | 0,56 mm | ya |
+| Galat posisi balok di konveyor | ≤ 5 mm | 0,03 mm | 2,19 mm | ya |
+| Waktu siklus per balok | turun setelah optimasi | 16,7 s | 10,8 s | ya |
+| Kehalusan gerak | tanpa hentakan/tabrakan | **[ISI]** grafik sendi dari `results/soal1_trace_last_round.csv` | | |
 
 ## 3.3 Optimasi (langkah 7)
-**[ISI]** Tabel sebelum/sesudah dari `optimize.py` (parameter: `v_scale`, `approach_h`, urutan, profil), dengan n dan simpangan baku. Periksa dulu apakah waktu tunggu zona letak, bukan kecepatan lengan, yang mendominasi siklus.
+Parameter terpilih: `v_scale=0.8`, `approach_h=0.04 m`, urutan terjauh dulu, profil trapesium (tabel semua kandidat di `docs/hasil_simulasi.md`). Kecepatan sendi di scene menjadi pembatas: `v_scale=1.0` membuat semua siklus gagal.
 
 ## 3.4 Simulink vs CoppeliaSim
 **[ISI]** Gambar `soal1_simulink_vs_coppelia.png`, ωn dan ζ tiap sendi, RMS dan galat maks.
 
 ## 3.5 Analisis kegagalan
-**[ISI]** Rekap kolom `reason` pada log (grasp gagal, IK gagal, galat letak > 5 mm, timeout zona) beserta penyebab dan perbaikan.
+Selama pengembangan: (1) suction menyenggol balok karena gerak turun dimulai sebelum sendi sampai (galat letak sekitar 9–11 mm) — diperbaiki dengan menahan target akhir; (2) sabuk berjalan saat peletakan menggeser balok — sabuk dihentikan selama peletakan; (3) `v_scale=1.0` melampaui kemampuan sendi.
 
 # 4. Soal 2 — Obstacle Avoidance
 
 ## 4.1 Pelajari scene
-**[ISI]** Jari-jari roda R, jarak antar-roda L, pose dan arah 16 sonar (`--info`).
+R = 0,0975 m, L = 0,331 m (dibaca dari scene). **[ISI]** Tabel pose dan arah 16 sonar dari `--info`.
 
 ## 4.2 Hasil
-**[ISI]** Hasil `python -m analysis.kpi soal2 "logs/soal2_*.csv"` dari CoppeliaSim, 10 skenario × 3 konfigurasi:
 
 | Kriteria | Target | APF | APF + Bug2 | APF + Bug2 (param. 2) |
 |---|---|---|---|---|
-| Skenario tuntas | ≥ 8/10 | [ISI] | [ISI] | [ISI] |
-| Tabrakan | 0 | [ISI] | [ISI] | [ISI] |
-| Lolos jalan buntu | wajib | [ISI] | [ISI] | [ISI] |
-| Waktu tempuh, panjang lintasan | dibandingkan | [ISI] | [ISI] | [ISI] |
-| Jarak aman minimum | dilaporkan | [ISI] | [ISI] | [ISI] |
-
-**Validasi awal offline (simulator 2D buatan sendiri, bukan CoppeliaSim):** APF murni menuntaskan 6/10 dan gagal di semua skenario jalan buntu; APF + Bug2 10/10 tanpa tabrakan; set parameter kedua (η = 0,15; ρ₀ = 1,0; d_follow = 0,55) 8/10 dengan satu tabrakan. Hasil ini hanya menunjukkan logika algoritma; pengaruh dinamika roda dan sonar nyata harus dilihat di CoppeliaSim.
+| Skenario tuntas | ≥ 8/10 | 7/10 | 10/10 | 8/10 |
+| Tabrakan | 0 | 0 | 0 | 0 |
+| Lolos jalan buntu (7–9) | wajib | tidak | ya | ya |
+| Waktu, lintasan, jarak aman | dibandingkan | lihat `docs/hasil_simulasi.md` | | |
 
 ## 4.3 Simulink vs CoppeliaSim
 **[ISI]** Gambar lintasan, τ hasil identifikasi, RMS deviasi lintasan.
 
 ## 4.4 Analisis kegagalan dan perbandingan algoritma
-**[ISI]** Skenario yang gagal, penyebab (minimum lokal, sonar buta, osilasi), dan pengaruh parameter.
+APF murni gagal (timeout) pada skenario 7–9 karena minimum lokal di rintangan U. Set parameter kedua gagal pada skenario 4 dan 6: jangkauan repulsif yang lebar menambah jarak aman tetapi menghambat jalur sempit. **[ISI]** Gambar lintasan.
 
 # 5. Soal 3 — Sorting Robot
 
 ## 5.1 Pelajari scene dan klasifikasi warna
-**[ISI]** Geometri Dobot, 50 sampel per kelas (`color_samples.csv`), confusion matrix dari data uji baru untuk HSV-window dan nearest-centroid, akurasi (target ≥ 98 %).
+50 sampel latih per kelas (`soal3_sorting/color_samples.csv`) dan 50 sampel uji baru per kelas: nearest-centroid 100 %, jendela HSV 100 % (target ≥ 98 %); confusion matrix di `results/soal3_klasifikasi_dan_fk.txt`. Warna di simulasi ideal (tanpa derau cahaya).
 
 ## 5.2 Hasil sesi 5 menit
-**[ISI]** Hasil `python -m analysis.kpi soal3 "logs/soal3_sweep_*.csv"`:
 
-| Kriteria | Target | Mode stop | Mode predict |
+| Kriteria | Target | Mode stop (0,12 m/s) | Mode predict (0,05 m/s) |
 |---|---|---|---|
-| Akurasi klasifikasi warna | ≥ 98 % | [ISI] | [ISI] |
-| Ketepatan sortir | ≥ 95 % | [ISI] | [ISI] |
-| Balok terlewat | ≤ 5 % | [ISI] | [ISI] |
-| Throughput (balok benar/menit) | naik setelah optimasi | [ISI] | [ISI] |
-| Sesi penuh 5 menit tanpa intervensi | ya | [ISI] | [ISI] |
+| Akurasi klasifikasi warna | ≥ 98 % | 100 % | 100 % |
+| Ketepatan sortir | ≥ 95 % | 100 % | 100 % |
+| Balok terlewat | ≤ 5 % | 0 % | **78 % (tidak memenuhi)** |
+| Throughput (balok benar/menit) | naik setelah optimasi | 2,2 → 2,6 | 2,6 |
+| Sesi penuh 5 menit tanpa intervensi | ya | ya | ya |
+
+Angka 2,2 adalah kondisi dasar (0,05 m/s, menunggu di HOME).
 
 ## 5.3 Kecepatan konveyor optimal
-**[ISI]** Grafik throughput terhadap kecepatan dan kecepatan terbaik yang memenuhi akurasi ≥ 95 % dan terlewat ≤ 5 %.
+Mode stop dengan 0,12 m/s memberi throughput tertinggi (2,6 balok/menit) yang memenuhi akurasi ≥ 95 % dan terlewat ≤ 5 %. **[ISI]** Grafik throughput terhadap kecepatan dari `results/soal3_sweep.csv`.
 
 ## 5.4 Model Simulink/Stateflow vs CoppeliaSim
 **[ISI]** Isi `Tc_*` dari rata-rata `cycle_time_s`, tumpuk throughput model dengan hasil CoppeliaSim, jelaskan selisihnya.
 
 ## 5.5 Analisis kegagalan
-**[ISI]** Rekap `reason` (warna tak terbaca, grasp gagal, balok lolos) dan galat prediksi `grasp_err_mm`.
+Mode predict: semua percobaan ambil berhasil sampai 0,05 m/s (galat xy 3,2–3,4 mm); pada 0,08 m/s setengahnya gagal dan pada 0,12 m/s semuanya gagal. Balok terlewat pada kecepatan rendah terjadi karena balok datang saat lengan masih bekerja (siklus sekitar 12,6 s).
 
 # 6. Pembahasan Lintas Soal
 **[ISI]** Persamaan komponen (trajektori, kinematika, state machine), keterbatasan model (tanpa dinamika penuh, suction kinematik, pose dari simulator), dan pelajaran.

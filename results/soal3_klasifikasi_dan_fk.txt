@@ -1,0 +1,14 @@
+150 sampel -> soal3_sorting/color_samples.csv; classifier -> soal3_sorting/classifier.json
+
+[centroid] akurasi = 100.00 %  (target >= 98 %)
+true\pred    red  green   blue   none
+red           50      0      0      0
+green          0     50      0      0
+blue           0      0     50      0
+
+[hsv] akurasi = 100.00 %  (target >= 98 %)
+true\pred    red  green   blue   none
+red           50      0      0      0
+green          0     50      0      0
+blue           0      0     50      0
+galat FK: maks 0.499 mm, rata-rata 0.099 mm

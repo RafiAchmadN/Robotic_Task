@@ -15,6 +15,7 @@ from enum import Enum, auto
 
 import numpy as np
 
+from common import trajectory as T
 from common.motion import ArmMotion, MotionError
 
 
@@ -57,12 +58,22 @@ class SortController(ArmMotion):
 
     def _init(self, c):
         self.r.suction_off()
-        self.r.set_conveyor(self.speed)
-        self.r.start_feed(self.speed, self.cfg.BLOCK_SPACING)
         return S.HOME
 
+    def _goto_wait(self):
+        """Pose menunggu balok: HOME, atau tepat di atas stasiun (parameter 'wait'; memperpendek gerak ambil)."""
+        if self.p.get("wait", "home") == "station":
+            p = self.r.station_point() + [0, 0, self.p["approach_h"]]
+            if self.p["mode"] == "predict":                       # sedikit ke hilir: perkiraan titik cegat
+                p = p + self.r.belt_v * 1.5
+            self.move_above(p, 0.0)
+        else:
+            self.movej(self.r.q_home)
+
     def _home(self, c):
-        self.movej(self.r.q_home)
+        self._goto_wait()                  # sabuk dan umpan baru dijalankan setelah lengan siap
+        self.r.set_conveyor(self.speed)
+        self.r.start_feed(self.speed, self.cfg.BLOCK_SPACING)
         return S.WAIT_BLOCK
 
     def _wait(self, c):
@@ -124,6 +135,10 @@ class SortController(ArmMotion):
         for _ in range(4):                                         # durasi gerak bergantung pada titik cegat -> iterasi
             tgt = fn(r.time() + Tm) + [0, 0, h]
             Tm = self.cart_time(float(np.linalg.norm(tgt - r.fk())), 0.15)
+            q = r.ik(tgt, r.get_q())
+            if q is not None:                                      # patuhi juga batas kecepatan sendi dari scene
+                v = self.p["v_scale"]
+                Tm = max(Tm, T.duration(q - r.get_q(), r.vmax * v, r.amax * v * v, self.p["profile"]) + 0.15)
         self.track(fn, [0, 0, h], Tm)
         return S.TRACK_DESCEND
 
@@ -159,6 +174,7 @@ class SortController(ArmMotion):
 
     def _release(self, c):
         r = self.r
+        r.status[c["b"]] = "released"                             # sudah bukan balok di sabuk (jangan dihitung lolos)
         r.suction_off()
         r.step(int(1.0 / r.dt))                                   # beri waktu balok jatuh dan diam di wadah
         truth = r.truth[c["b"]]
@@ -172,11 +188,13 @@ class SortController(ArmMotion):
         return S.RESUME
 
     def _resume(self, c):
-        self.r.set_conveyor(self.speed)
+        if self.p["mode"] == "predict":
+            self.r.set_conveyor(self.speed)
         try:
-            self.movej(self.r.q_home)
+            self._goto_wait()
         except MotionError:
             pass
+        self.r.set_conveyor(self.speed)     # mode stop: sabuk baru jalan setelah lengan siap
         return S.WAIT_BLOCK
 
     # ------------------------------------------------------------------ pencatatan

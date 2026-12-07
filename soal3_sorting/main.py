@@ -26,7 +26,7 @@ from soal3_sorting import config as cfg  # noqa: E402
 from soal3_sorting.controller import SortController  # noqa: E402
 from soal3_sorting.robot import SortingRobot  # noqa: E402
 
-SWEEP_SPEEDS = [0.03, 0.05, 0.08, 0.12, 0.16]
+SWEEP_SPEEDS = [0.02, 0.03, 0.05, 0.08, 0.12]
 
 
 def collect(r, n, speed):
@@ -66,6 +66,7 @@ if __name__ == "__main__":
     ap.add_argument("--eval", type=int, default=0)
     ap.add_argument("--mode", choices=["stop", "predict"], default="stop")
     ap.add_argument("--speed", type=float, default=cfg.BELT_SPEED)
+    ap.add_argument("--optimized", action="store_true", help="pakai parameter hasil optimasi (config.OPTIMIZED)")
     ap.add_argument("--duration", type=float, default=cfg.SESSION_SECONDS)
     a = ap.parse_args()
 
@@ -80,9 +81,8 @@ if __name__ == "__main__":
             print(f"RMS galat identifikasi: {1000 * r.calibrate():.3f} mm\n", r.geom)
         if a.fk_test:
             rng, errs = np.random.default_rng(1), []
-            mid, half = (r.lo + r.hi) / 2, (r.hi - r.lo) / 2 * 0.7
             for _ in range(a.fk_test):
-                q = mid + rng.uniform(-1, 1, 4) * half; q[3] = r.q_home[3]
+                q = r.safe_random_q(rng)
                 if r.settle(q):
                     errs.append(r.fk_error())
             print(f"galat FK: maks {1000 * max(errs):.3f} mm, rata-rata {1000 * np.mean(errs):.3f} mm")
@@ -102,14 +102,18 @@ if __name__ == "__main__":
                 print(f"\n[{name}] akurasi = {100 * C.accuracy(M):.2f} %  (target >= 98 %)\n{C.format_confusion(M)}")
         if a.session:
             log = TrialLogger(f"soal3_{a.mode}")
-            run_session(r, dict(cfg.DEFAULT_PARAMS, mode=a.mode), a.speed, a.duration, log)
+            extra = cfg.OPTIMIZED if a.optimized else {}
+            run_session(r, dict(cfg.DEFAULT_PARAMS, mode=a.mode, **extra), a.speed, a.duration, log)
             print("log:", log.path)
         if a.sweep:
             log = TrialLogger("soal3_sweep")
             res = []
+            print("== dasar (sebelum optimasi)")
+            run_session(r, dict(cfg.DEFAULT_PARAMS, mode="stop"), cfg.BELT_SPEED, a.duration, log)
+            print("== sapuan kecepatan dengan parameter optimasi")
             for mode in ("stop", "predict"):
                 for v in SWEEP_SPEEDS:
-                    res.append((mode, v, run_session(r, dict(cfg.DEFAULT_PARAMS, mode=mode), v, a.duration, log)))
+                    res.append((mode, v, run_session(r, dict(cfg.DEFAULT_PARAMS, mode=mode, **cfg.OPTIMIZED), v, a.duration, log)))
             ok = [(m, v, s) for m, v, s in res if s["sorted_accuracy"] >= 0.95 and s["missed_rate"] <= 0.05]
             if ok:
                 m, v, s = max(ok, key=lambda t: t[2]["throughput_per_min"])

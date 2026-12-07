@@ -6,66 +6,82 @@ Kode Python (ZMQ Remote API, numpy), skrip MATLAB/Simulink, analisis KPI, dan do
 2. **Soal 2** — Obstacle avoidance Pioneer P3DX (APF + Bug2) → `soal2_obstacle/`
 3. **Soal 3** — Sorting robot Dobot + sensor warna → `soal3_sorting/`
 
-## Status yang jujur
+## Menjalankan (tidak perlu menyesuaikan apa pun)
+
+Scene siap pakai ada di `scenes/`; `config.py`, geometri Dobot (`geometry.json`) dan classifier warna sudah cocok
+dengan scene tersebut. Setiap program **memuat scene-nya sendiri**.
+
+Sekali saja:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt
+```
+
+Lalu buka **CoppeliaSim 4.9** (biarkan kosong, tidak perlu membuka scene atau menekan Play) dan jalankan dari folder ini:
+
+```bash
+.venv/bin/python -m soal1_pick_place.main --cycles 30
+```
+
+```bash
+.venv/bin/python -m soal2_obstacle.main --run
+```
+
+```bash
+.venv/bin/python -m soal3_sorting.main --session --mode stop --optimized
+```
+
+Perintah lain:
+
+```bash
+# Soal 1
+.venv/bin/python -m soal1_pick_place.main --teach          # uji arah sendi
+.venv/bin/python -m soal1_pick_place.main --calibrate      # identifikasi ulang geometri (opsional)
+.venv/bin/python -m soal1_pick_place.main --fk-test 50
+.venv/bin/python -m soal1_pick_place.optimize              # optimasi, +- 300 siklus
+
+# Soal 2
+.venv/bin/python -m soal2_obstacle.main --info
+.venv/bin/python -m soal2_obstacle.main --run --scen 7 --algo apf_bug2 --trace
+
+# Soal 3
+.venv/bin/python -m soal3_sorting.main --samples 50        # ambil ulang sampel warna (opsional)
+.venv/bin/python -m soal3_sorting.main --eval 50           # confusion matrix
+.venv/bin/python -m soal3_sorting.main --session --mode predict --speed 0.02 --optimized
+.venv/bin/python -m soal3_sorting.main --sweep             # semua kecepatan, 5 menit per sesi
+
+# Rekap & uji
+.venv/bin/python -m analysis.kpi soal1 "logs/soal1_*.csv"
+.venv/bin/python -m unittest discover tests
+.venv/bin/python tools/build_scenes.py                     # bangun ulang scene dari nol
+```
+
+Catatan: bila log CoppeliaSim menampilkan peringatan Python (`No module named 'zmq'`), program tetap berjalan.
+Port lain dapat dipakai lewat variabel lingkungan `COPPELIA_PORT`.
+
+## Status
 
 | Bagian | Status |
 |---|---|
-| FK/IK Dobot, identifikasi geometri, trajektori | **Teruji offline** (`tests/`) pada model sintetis |
-| State machine Soal 1 & 3 | **Teruji pada robot palsu** (`tests/fakes.py`) — logika dan urutan state, bukan fisika CoppeliaSim |
-| Algoritma navigasi Soal 2 | **Teruji pada simulator 2D buatan sendiri** (`--offline`); hasil di `docs/derivasi_dan_desain.md` §3.5 |
-| Panggilan ke CoppeliaSim (`robot.py`, `common/*_robot.py`) | **Belum pernah dijalankan** — scene kelas tidak tersedia saat penulisan. Nama objek di `config.py` adalah tebakan; ambil nama asli dengan `tools/dump_scene.py` |
+| Soal 1, 2, 3 di CoppeliaSim 4.9.0 rev6 | **Sudah dijalankan** (mode headless); hasil di `docs/hasil_simulasi.md`, log di `results/` |
+| Uji offline (`tests/`) | 20 uji lulus |
 | Skrip MATLAB/Simulink (`matlab/`) | **Belum dijalankan** (tidak ada MATLAB) |
-| Angka KPI CoppeliaSim, video, PPT, laporan | Belum ada — dihasilkan setelah menjalankan di scene |
+| Video, PPT, logbook, laporan final | Belum dibuat |
 
-CoppeliaSim yang terpasang di komputer ini adalah versi lama (4.0, API legacy `sim.py` port 1998). Soal meminta **ZMQ Remote API**
-(CoppeliaSim ≥ 4.3 — "satu versi untuk seluruh kelas"); kode ini ditulis untuk ZMQ.
+## Isi scene (buatan sendiri, `tools/build_scenes.py`)
 
-## Pemasangan
+Scene ini **bukan** scene resmi kelas. Bila dosen membagikan scene sendiri, nama objek di `config.py` perlu disesuaikan
+(`tools/dump_scene.py` menampilkan daftarnya) dan Dobot perlu dikalibrasi ulang.
 
-```bash
-pip install numpy coppeliasim-zmqremoteapi-client
-```
-
-Buka scene soal di CoppeliaSim (jangan Play — skrip yang memulai simulasi dalam mode stepping), lalu jalankan dari folder ini.
-
-## Alur kerja tiap soal
-
-```bash
-python tools/dump_scene.py                       # semua objek + batas sendi → isi config.py tiap soal
-
-# Soal 1
-python -m soal1_pick_place.main --teach          # uji arah sendi
-python -m soal1_pick_place.main --calibrate      # → geometry.json (RMS harus ≲ 1 mm)
-python -m soal1_pick_place.main --fk-test 50
-python -m soal1_pick_place.main --cycles 30
-python -m soal1_pick_place.optimize
-
-# Soal 2
-python -m soal2_obstacle.main --info
-python -m soal2_obstacle.main --run
-python -m soal2_obstacle.main --run --scen 7 --algo apf_bug2 --trace
-
-# Soal 3
-python -m soal3_sorting.main --teach && python -m soal3_sorting.main --calibrate
-python -m soal3_sorting.main --samples 50 && python -m soal3_sorting.main --eval 50
-python -m soal3_sorting.main --session --mode stop
-python -m soal3_sorting.main --session --mode predict --speed 0.08
-python -m soal3_sorting.main --sweep
-
-# Rekap & uji
-python -m analysis.kpi soal1 "logs/soal1_*.csv"
-python -m unittest discover tests
-python -m soal2_obstacle.main --offline          # validasi algoritma tanpa simulator
-```
-
-## Hal yang kemungkinan perlu disesuaikan di scene
-
-* **Suction**: default kinematik (balok di-*parent*-kan ke ujung saat dalam `ATTACH_DIST`). Bila scene memakai signal suction, isi `SUCTION_SIGNAL`.
-* **Konveyor**: `set_conveyor` memakai custom data `__ctrl__` (model konveyor CoppeliaSim) atau `CONVEYOR_SIGNAL`.
-* **Titik letak Soal 1**: isi `PLACE_TARGET` (dummy di permukaan sabuk); tanpa itu z diambil dari sensor (kurang akurat).
-* **Koordinat skenario Soal 2** (`scenarios.py`) mengandaikan arena ± 1,8 m; geser sesuai ukuran arena. Dinding/kotak dibuat otomatis, pot tanaman scene dipindah.
-* **Soal 3**: balok bawaan scene diparkir; sesi memakai balok hasil salin dari cetakan (`BLOCK_TEMPLATE`) dengan warna acak.
-* Aturan penugasan dipatuhi: tanpa `simIK`/`simOMPL`, hanya kelas `Robot` yang memanggil simulator, dimensi dibaca/diidentifikasi dari scene, tiap percobaan (termasuk gagal) masuk log CSV.
+* Model Dobot Magician dan Pioneer P3DX dari pustaka bawaan CoppeliaSim; skrip demo bawaannya dibuang.
+* Konveyor sederhana buatan sendiri (kecepatan diatur signal `beltVel`).
+* Suction **kinematik**: balok di-*parent*-kan ke ujung bila berjarak <= 15 mm; bukan model gaya isap.
+* Soal 3: balok diumpankan dengan menyalin `/blockTemplate`, warna diacak (seed tetap).
+* Batas kecepatan/percepatan sendi Dobot dibaca dari scene (0,38 rad/s untuk tiga sendi pertama).
 
 ## Struktur
 
@@ -76,6 +92,8 @@ soal2_obstacle/    config, robot, navigation (APF, Bug2), scenarios, runner, off
 soal3_sorting/     config, robot, classifier, controller (state machine), main
 analysis/kpi.py    rekap KPI dari log
 matlab/            model Simulink per soal
-docs/              derivasi_dan_desain.md, logbook_template.md
+scenes/            scene siap pakai (.ttt) untuk Soal 1-3
+results/           log CSV hasil simulasi
+docs/              derivasi_dan_desain.md, hasil_simulasi.md, laporan_draf.md, logbook_template.md
 tests/             uji offline + robot palsu
 ```

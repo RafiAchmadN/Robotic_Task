@@ -72,6 +72,9 @@ class FakeDobot:
         self.q = qc.copy()
         return err
 
+    def hold(self, q_target, tol=1e-3, max_s=0.6):
+        self.q = np.array(q_target, float)
+
     def suction_on(self, max_dist=0.015):
         tp = self.tip_position()
         d, b = min((np.linalg.norm(self.pos_b[b] + [0, 0, self.h / 2] - tp), b) for b in self.blocks if b not in self.placed or True)
