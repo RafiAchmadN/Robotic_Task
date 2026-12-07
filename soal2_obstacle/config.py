@@ -1,0 +1,22 @@
+"""Konfigurasi Soal 2 (Pioneer P3DX). Cocokkan nama objek dengan hasil tools/dump_scene.py."""
+from .navigation import NavParams
+
+ROBOT = "/PioneerP3DX"
+LEFT_MOTOR = "/PioneerP3DX/leftMotor"
+RIGHT_MOTOR = "/PioneerP3DX/rightMotor"
+SONAR_FMT = "/PioneerP3DX/ultrasonicSensor[{}]"
+N_SONAR = 16
+SONAR_MAX = 1.0           # m, jangkauan sonar pada scene (dipakai untuk memfilter pembacaan)
+PHI_MAX = 5.0             # rad/s, batas kecepatan roda untuk kendali
+WHEEL_RADIUS = None       # None = ukur dari bounding box roda di scene; isi hanya bila pengukuran gagal
+PLANT_KEYWORDS = ["plant", "pot", "tree"]        # alias objek pot/tanaman yang boleh dipindah per skenario
+WALL_KEYWORDS = ["wall", "arena", "border"]      # alias dinding arena (ikut dihitung untuk tabrakan)
+OBSTACLE_HEIGHT = 0.5     # m, tinggi dinding/kotak yang dibuat per skenario
+COLLISION_MARGIN = 0.01   # m: jarak badan-rintangan <= margin dihitung tabrakan
+T_LIMIT = 120.0           # s, batas waktu per skenario
+
+CONFIGS = [
+    NavParams(name="apf", use_bug2=False),
+    NavParams(name="apf_bug2", use_bug2=True),
+    NavParams(name="apf_bug2_lebar", use_bug2=True, eta=0.15, rho0=1.0, d_follow=0.55),   # set parameter kedua
+]
